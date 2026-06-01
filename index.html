@@ -2,29 +2,134 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Крестики-нолики</title>
-    <link rel="stylesheet" href="style.css">
-    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Mini App</title>
+    <script src="https://telegram.org/js/telegram-webapp.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background: var(--tg-theme-bg-color, #fff);
+            color: var(--tg-theme-text-color, #000);
+            padding: 16px;
+            min-height: 100vh;
+        }
+        .container { max-width: 400px; margin: 0 auto; }
+        h1 {
+            font-size: 20px;
+            margin-bottom: 24px;
+            color: var(--tg-theme-text-color, #000);
+            text-align: center;
+        }
+        input {
+            width: 100%;
+            padding: 12px 16px;
+            font-size: 16px;
+            border: 2px solid var(--tg-theme-hint-color, #ccc);
+            border-radius: 12px;
+            outline: none;
+            background: var(--tg-theme-secondary-bg-color, #f5f5f5);
+            color: var(--tg-theme-text-color, #000);
+            transition: border-color 0.2s;
+        }
+        input:focus { border-color: var(--tg-theme-button-color, #2481cc); }
+        button {
+            width: 100%;
+            margin-top: 16px;
+            padding: 12px;
+            font-size: 17px;
+            font-weight: 600;
+            border: none;
+            border-radius: 12px;
+            background: var(--tg-theme-button-color, #2481cc);
+            color: var(--tg-theme-button-text-color, #fff);
+            cursor: pointer;
+            transition: opacity 0.2s;
+        }
+        button:active { opacity: 0.8; }
+        button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        #responseContainer {
+            margin-top: 20px;
+            padding: 16px;
+            border-radius: 12px;
+            background: var(--tg-theme-secondary-bg-color, #f5f5f5);
+            display: none;
+            font-size: 15px;
+            line-height: 1.5;
+        }
+        #responseContainer.visible { display: block; }
+        .label {
+            font-size: 13px;
+            color: var(--tg-theme-hint-color, #999);
+            margin-bottom: 4px;
+        }
+        .loader {
+            display: none;
+            text-align: center;
+            margin-top: 16px;
+            color: var(--tg-theme-hint-color, #999);
+        }
+        .loader.visible { display: block; }
+    </style>
 </head>
 <body>
     <div class="container">
-        <h1>Крестики-нолики</h1>
-        <p class="hint">Максимум 3 фигуры. Вы играете за X</p>
-        <div class="status" id="status">Ход: X</div>
-        <div class="board" id="board">
-            <div class="cell" data-index="0"></div>
-            <div class="cell" data-index="1"></div>
-            <div class="cell" data-index="2"></div>
-            <div class="cell" data-index="3"></div>
-            <div class="cell" data-index="4"></div>
-            <div class="cell" data-index="5"></div>
-            <div class="cell" data-index="6"></div>
-            <div class="cell" data-index="7"></div>
-            <div class="cell" data-index="8"></div>
+        <h1>Отправьте фразу боту</h1>
+        <input type="text" id="phraseInput" placeholder="Введите тестовую фразу..." autocomplete="off" />
+        <button id="sendBtn">Отправить</button>
+        <div class="loader" id="loader">Отправка...</div>
+        <div id="responseContainer">
+            <div class="label">Ответ бота:</div>
+            <div id="responseText"></div>
         </div>
-        <button id="restart">Новая игра</button>
     </div>
-    <script src="script.js"></script>
+    <script>
+        const tg = window.Telegram.WebApp;
+        tg.expand();
+        tg.MainButton.setText('Закрыть');
+
+        const input = document.getElementById('phraseInput');
+        const btn = document.getElementById('sendBtn');
+        const loader = document.getElementById('loader');
+        const responseContainer = document.getElementById('responseContainer');
+        const responseText = document.getElementById('responseText');
+
+        btn.addEventListener('click', async () => {
+            const phrase = input.value.trim();
+            if (!phrase) return;
+
+            btn.disabled = true;
+            loader.classList.add('visible');
+            responseContainer.classList.remove('visible');
+
+            try {
+                const res = await fetch('/api/send-phrase', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        phrase: phrase,
+                        chat_id: tg.initDataUnsafe?.user?.id
+                    })
+                });
+
+                if (!res.ok) throw new Error('Network error');
+                const data = await res.json();
+
+                responseText.textContent = data.response;
+                responseContainer.classList.add('visible');
+            } catch (e) {
+                responseText.textContent = 'Ошибка при отправке. Попробуйте ещё раз.';
+                responseContainer.classList.add('visible');
+            } finally {
+                loader.classList.remove('visible');
+                btn.disabled = false;
+            }
+        });
+
+        input.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') btn.click();
+        });
+    </script>
 </body>
 </html>
